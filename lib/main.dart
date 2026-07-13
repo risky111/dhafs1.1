@@ -385,6 +385,9 @@ class RegisterPage extends StatefulWidget {
 }
 
 class _RegisterPageState extends State<RegisterPage> {
+  // Tambahkan GlobalKey untuk manajemen Form
+  final _formKey = GlobalKey<FormState>();
+  
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
@@ -417,10 +420,9 @@ class _RegisterPageState extends State<RegisterPage> {
   }
 
   Future<void> _register() async {
-    if (_name.text.trim().isEmpty ||
-        _email.text.trim().isEmpty ||
-        _password.text.isEmpty) {
-      showSnack(context, 'Nama, email, dan password wajib diisi.');
+    // Validasi semua field yang ada di dalam Form
+    // Jika ada yang tidak valid, proses akan berhenti dan field akan berwarna merah
+    if (!_formKey.currentState!.validate()) {
       return;
     }
 
@@ -452,71 +454,96 @@ class _RegisterPageState extends State<RegisterPage> {
   Widget build(BuildContext context) {
     return AuthShell(
       title: 'Buat Akun Baru',
-      child: Column(
-        children: [
-          AppTextField(
-            controller: _name,
-            label: 'Nama',
-            icon: Icons.person_outline,
-          ),
-          const SizedBox(height: 12),
-          AppTextField(
-            controller: _email,
-            label: 'Email',
-            icon: Icons.mail_outline,
-            keyboardType: TextInputType.emailAddress,
-          ),
-          const SizedBox(height: 12),
-          AppTextField(
-            controller: _password,
-            label: 'Password',
-            icon: Icons.lock_outline,
-            obscureText: true,
-          ),
-          const SizedBox(height: 12),
-          AppTextField(
-            controller: _phone,
-            label: 'Nomor HP',
-            icon: Icons.phone_outlined,
-            keyboardType: TextInputType.phone,
-          ),
-          const SizedBox(height: 12),
-          AppTextField(
-            controller: _birthDate,
-            label: 'Tanggal lahir',
-            icon: Icons.calendar_today_outlined,
-            readOnly: true,
-            onTap: _pickDate,
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            value: _role,
-            decoration: const InputDecoration(
-              labelText: 'Role',
-              prefixIcon: Icon(Icons.group_outlined),
+      // Bungkus Column dengan Form
+      child: Form(
+        key: _formKey,
+        child: Column(
+          children: [
+            AppTextField(
+              controller: _name,
+              label: 'Nama',
+              icon: Icons.person_outline,
+              keyboardType: TextInputType.name,
+              textInputAction: TextInputAction.next, // Menampilkan tombol Next di keyboard
+              validator: (value) => value == null || value.trim().isEmpty ? 'Nama wajib diisi' : null,
             ),
-            items: const [
-              DropdownMenuItem(value: 'Penjual', child: Text('Penjual')),
-              DropdownMenuItem(value: 'Pembeli', child: Text('Pembeli')),
-            ],
-            onChanged: (value) => setState(() => _role = value ?? 'Penjual'),
-          ),
-          const SizedBox(height: 18),
-          FilledButton.icon(
-            onPressed: _isLoading ? null : _register,
-            icon: _isLoading
-                ? const SizedBox(
-                    height: 18,
-                    width: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.person_add_alt),
-            label: const Text('Register'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(50),
+            const SizedBox(height: 12),
+            AppTextField(
+              controller: _email,
+              label: 'Email',
+              icon: Icons.mail_outline,
+              keyboardType: TextInputType.emailAddress, // Memastikan keyboard memiliki simbol @
+              textInputAction: TextInputAction.next,
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) return 'Email wajib diisi';
+                if (!value.contains('@')) return 'Format email tidak valid';
+                return null;
+              },
             ),
-          ),
-        ],
+            const SizedBox(height: 12),
+            AppTextField(
+              controller: _password,
+              label: 'Password',
+              icon: Icons.lock_outline,
+              obscureText: true,
+              textInputAction: TextInputAction.next,
+              validator: (value) => value == null || value.isEmpty ? 'Password wajib diisi' : null,
+            ),
+            const SizedBox(height: 12),
+            AppTextField(
+              controller: _phone,
+              label: 'Nomor HP',
+              icon: Icons.phone_outlined,
+              keyboardType: TextInputType.phone, // Menampilkan Numpad
+              textInputAction: TextInputAction.done, // Menampilkan tombol Done/Selesai
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) return 'Nomor HP wajib diisi';
+                final pattern = RegExp(r'^\+?\d{7,15}$');
+                if (!pattern.hasMatch(value.trim())) {
+                  return 'Nomor HP tidak valid (7-15 digit angka)';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 12),
+            AppTextField(
+              controller: _birthDate,
+              label: 'Tanggal lahir',
+              icon: Icons.calendar_today_outlined,
+              readOnly: true,
+              onTap: _pickDate,
+              validator: (value) => value == null || value.isEmpty ? 'Tanggal lahir wajib diisi' : null,
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: _role,
+              decoration: const InputDecoration(
+                labelText: 'Role',
+                prefixIcon: Icon(Icons.group_outlined),
+              ),
+              items: const [
+                DropdownMenuItem(value: 'Penjual', child: Text('Penjual')),
+                DropdownMenuItem(value: 'Pembeli', child: Text('Pembeli')),
+              ],
+              onChanged: (value) => setState(() => _role = value ?? 'Penjual'),
+            ),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              onPressed: _isLoading ? null : _register,
+              icon: _isLoading
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.person_add_alt),
+              label: const Text('Register'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(50),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -546,7 +573,35 @@ class _HomePageState extends State<HomePage> {
 
   bool get _isSeller => widget.store.currentUser?.role == 'Penjual';
 
-  Future<void> _logout() async {
+Future<void> _logout() async {
+    // 1. Tampilkan dialog konfirmasi sebelum logout
+    final bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Konfirmasi Logout'),
+          content: const Text('Apakah Anda yakin ingin keluar dari akun ini?'),
+          actions: [
+            // Safe action (Fokus default/warna reguler)
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Batal'),
+            ),
+            // Destructive action (Diberi warna merah sesuai catatan UAT)
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Logout'),
+            ),
+          ],
+        );
+      },
+    );
+
+    // 2. Jika user menekan sembarang tempat atau memilih "Batal", hentikan proses
+    if (confirm != true) return;
+
+    // 3. Jika "Logout" ditekan, lanjutkan proses
     await widget.store.logout();
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
@@ -866,23 +921,42 @@ class _CakeFormPageState extends State<CakeFormPage> {
   }
 
   Future<void> _save() async {
-    if (_title.text.trim().isEmpty || _price.text.trim().isEmpty) {
+    final titleText = _title.text.trim();
+    final priceText = _price.text.trim();
+
+    // 1. Validasi apakah nama dan harga kosong
+    if (titleText.isEmpty || priceText.isEmpty) {
       showSnack(context, 'Nama cake dan harga wajib diisi.');
       return;
     }
 
+    // 2. Validasi harga agar hanya berisi angka (Numerik)
+    final numericPattern = RegExp(r'^[0-9]+$');
+    if (!numericPattern.hasMatch(priceText)) {
+      showSnack(context, 'Harga tidak valid. Hanya boleh memasukkan angka.');
+      return;
+    }
+
+    // 3. Menentukan lokasi default jika input dikosongkan
+    const String defaultLocation = 'Gresik, Jawa Timur, Indonesia';
+    final String finalLocation = _location.text.trim().isEmpty
+        ? defaultLocation
+        : _location.text.trim();
+
+    // 4. Mempersiapkan data untuk disimpan
     final cake = CakeItem(
       id: widget.cake?.id ?? createId(),
-      title: _title.text.trim(),
-      price: _price.text.trim(),
+      title: titleText,
+      price: priceText, // Harga sudah dijamin hanya angka
       description: _description.text.trim(),
       note: _note.text.trim(),
       imageUrl: _imageUrl.text.trim().isEmpty
           ? 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=900'
           : _imageUrl.text.trim(),
-      location: _location.text.trim().isEmpty ? 'Belum diisi' : _location.text,
+      location: finalLocation, // Menggunakan variabel finalLocation
     );
 
+    // 5. Simpan ke database / state management
     if (widget.cake == null) {
       await widget.store.addCake(cake);
     } else {
@@ -912,7 +986,7 @@ class _CakeFormPageState extends State<CakeFormPage> {
             controller: _price,
             label: 'Harga',
             icon: Icons.payments_outlined,
-            keyboardType: TextInputType.number,
+            keyboardType: TextInputType.number, // Memunculkan papan angka di HP
           ),
           const SizedBox(height: 12),
           AppTextField(
@@ -1114,6 +1188,8 @@ class AppTextField extends StatelessWidget {
     this.onTap,
     this.keyboardType,
     this.maxLines = 1,
+    this.validator, // Tambahan untuk UAT-F04
+    this.textInputAction, // Tambahan untuk UAT-F03
   });
 
   final TextEditingController controller;
@@ -1124,16 +1200,22 @@ class AppTextField extends StatelessWidget {
   final VoidCallback? onTap;
   final TextInputType? keyboardType;
   final int maxLines;
+  final String? Function(String?)? validator;
+  final TextInputAction? textInputAction;
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
+    // Ubah dari TextField menjadi TextFormField
+    return TextFormField(
       controller: controller,
       obscureText: obscureText,
       readOnly: readOnly,
       onTap: onTap,
       keyboardType: keyboardType,
+      textInputAction: textInputAction, // Mengatur navigasi keyboard (Next/Done)
       maxLines: obscureText ? 1 : maxLines,
+      validator: validator, // Menerima pesan error validasi
+      autovalidateMode: AutovalidateMode.onUserInteraction, // Live validation (error merah muncul saat mengetik)
       decoration: InputDecoration(
         labelText: label,
         prefixIcon: Icon(icon),
