@@ -1047,10 +1047,26 @@ class _CakeFormPageState extends State<CakeFormPage> {
             const SizedBox(height: 12),
             AppTextField(
               controller: _imageUrl,
-              label: 'URL gambar',
+              // Menambahkan keterangan pada label
+              label: 'URL gambar (Kosongkan untuk default)',
               icon: Icons.image_outlined,
               keyboardType: TextInputType.url,
               textInputAction: TextInputAction.next,
+              // Tambahkan validasi di sini
+              validator: (value) {
+                // Jika kosong, kembalikan null (valid) karena akan diisi default saat disave
+                if (value == null || value.trim().isEmpty) {
+                  return null; 
+                }
+                
+                // Jika diisi, pastikan formatnya diawali dengan http atau https
+                final urlPattern = RegExp(r'^https?:\/\/');
+                if (!urlPattern.hasMatch(value.trim())) {
+                  return 'Format URL tidak valid (harus diawali http/https)';
+                }
+                
+                return null;
+              },
             ),
             const SizedBox(height: 12),
             AppTextField(
