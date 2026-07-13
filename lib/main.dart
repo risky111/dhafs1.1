@@ -696,8 +696,35 @@ Future<void> _logout() async {
                     .then((_) => setState(() {})),
                 onEdit: () => _openForm(cake),
                 onDelete: () async {
-                  await widget.store.deleteCake(cake.id);
-                  if (mounted) setState(() {});
+                  // Tampilkan dialog konfirmasi hapus
+                  final bool? confirm = await showDialog<bool>(
+                    context: context,
+                    builder: (BuildContext context) {
+                      return AlertDialog(
+                        title: const Text('Hapus Cake'),
+                        content: Text('Apakah Anda yakin ingin menghapus "${cake.title}"? Tindakan ini tidak dapat dibatalkan.'),
+                        actions: [
+                          // Safe action
+                          TextButton(
+                            onPressed: () => Navigator.of(context).pop(false),
+                            child: const Text('Batal'),
+                          ),
+                          // Destructive action (Warna merah)
+                          TextButton(
+                            style: TextButton.styleFrom(foregroundColor: Colors.red),
+                            onPressed: () => Navigator.of(context).pop(true),
+                            child: const Text('Hapus'),
+                          ),
+                        ],
+                      );
+                    },
+                  );
+
+                  // Jika konfirmasi bernilai true (tombol Hapus ditekan), jalankan penghapusan
+                  if (confirm == true) {
+                    await widget.store.deleteCake(cake.id);
+                    if (mounted) setState(() {});
+                  }
                 },
               ),
             ),
@@ -890,6 +917,9 @@ class CakeFormPage extends StatefulWidget {
 }
 
 class _CakeFormPageState extends State<CakeFormPage> {
+  // 1. Tambahkan GlobalKey untuk Form State
+  final _formKey = GlobalKey<FormState>();
+
   late final TextEditingController _title;
   late final TextEditingController _price;
   late final TextEditingController _description;
@@ -921,42 +951,35 @@ class _CakeFormPageState extends State<CakeFormPage> {
   }
 
   Future<void> _save() async {
+    // 2. Jalankan validasi Form
+    if (!_formKey.currentState!.validate()) {
+      return; // Berhenti jika ada field yang tidak valid (merah)
+    }
+
+    // Mengambil nilai teks yang sudah bersih dari spasi berlebih
     final titleText = _title.text.trim();
     final priceText = _price.text.trim();
 
-    // 1. Validasi apakah nama dan harga kosong
-    if (titleText.isEmpty || priceText.isEmpty) {
-      showSnack(context, 'Nama cake dan harga wajib diisi.');
-      return;
-    }
-
-    // 2. Validasi harga agar hanya berisi angka (Numerik)
-    final numericPattern = RegExp(r'^[0-9]+$');
-    if (!numericPattern.hasMatch(priceText)) {
-      showSnack(context, 'Harga tidak valid. Hanya boleh memasukkan angka.');
-      return;
-    }
-
-    // 3. Menentukan lokasi default jika input dikosongkan
+    // Menentukan lokasi default jika input dikosongkan
     const String defaultLocation = 'Gresik, Jawa Timur, Indonesia';
     final String finalLocation = _location.text.trim().isEmpty
         ? defaultLocation
         : _location.text.trim();
 
-    // 4. Mempersiapkan data untuk disimpan
+    // Mempersiapkan data untuk disimpan
     final cake = CakeItem(
       id: widget.cake?.id ?? createId(),
       title: titleText,
-      price: priceText, // Harga sudah dijamin hanya angka
+      price: priceText, 
       description: _description.text.trim(),
       note: _note.text.trim(),
       imageUrl: _imageUrl.text.trim().isEmpty
           ? 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=900'
           : _imageUrl.text.trim(),
-      location: finalLocation, // Menggunakan variabel finalLocation
+      location: finalLocation,
     );
 
-    // 5. Simpan ke database / state management
+    // Simpan ke database / state management
     if (widget.cake == null) {
       await widget.store.addCake(cake);
     } else {
@@ -973,58 +996,80 @@ class _CakeFormPageState extends State<CakeFormPage> {
       appBar: AppBar(
         title: Text(widget.cake == null ? 'Tambah Cake' : 'Edit Cake'),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          AppTextField(
-            controller: _title,
-            label: 'Nama cake',
-            icon: Icons.cake_outlined,
-          ),
-          const SizedBox(height: 12),
-          AppTextField(
-            controller: _price,
-            label: 'Harga',
-            icon: Icons.payments_outlined,
-            keyboardType: TextInputType.number, // Memunculkan papan angka di HP
-          ),
-          const SizedBox(height: 12),
-          AppTextField(
-            controller: _description,
-            label: 'Deskripsi',
-            icon: Icons.description_outlined,
-            maxLines: 3,
-          ),
-          const SizedBox(height: 12),
-          AppTextField(
-            controller: _note,
-            label: 'Keterangan',
-            icon: Icons.info_outline,
-            maxLines: 2,
-          ),
-          const SizedBox(height: 12),
-          AppTextField(
-            controller: _imageUrl,
-            label: 'URL gambar',
-            icon: Icons.image_outlined,
-            keyboardType: TextInputType.url,
-          ),
-          const SizedBox(height: 12),
-          AppTextField(
-            controller: _location,
-            label: 'Lokasi',
-            icon: Icons.location_on_outlined,
-          ),
-          const SizedBox(height: 20),
-          FilledButton.icon(
-            onPressed: _save,
-            icon: const Icon(Icons.save_outlined),
-            label: const Text('Simpan'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(50),
+      // 3. Bungkus ListView dengan widget Form
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            AppTextField(
+              controller: _title,
+              label: 'Nama cake',
+              icon: Icons.cake_outlined,
+              textInputAction: TextInputAction.next,
+              // Validator untuk memastikan nama tidak kosong
+              validator: (value) => 
+                  value == null || value.trim().isEmpty ? 'Nama cake wajib diisi' : null,
             ),
-          ),
-        ],
+            const SizedBox(height: 12),
+            AppTextField(
+              controller: _price,
+              label: 'Harga',
+              icon: Icons.payments_outlined,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.next,
+              // Validator untuk harga (tidak boleh kosong & wajib angka)
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) return 'Harga wajib diisi';
+                final numericPattern = RegExp(r'^[0-9]+$');
+                if (!numericPattern.hasMatch(value.trim())) {
+                  return 'Hanya boleh memasukkan angka';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 12),
+            AppTextField(
+              controller: _description,
+              label: 'Deskripsi',
+              icon: Icons.description_outlined,
+              maxLines: 3,
+              textInputAction: TextInputAction.newline, // Karena multiline, gunakan newline
+            ),
+            const SizedBox(height: 12),
+            AppTextField(
+              controller: _note,
+              label: 'Keterangan',
+              icon: Icons.info_outline,
+              maxLines: 2,
+              textInputAction: TextInputAction.newline, // Karena multiline, gunakan newline
+            ),
+            const SizedBox(height: 12),
+            AppTextField(
+              controller: _imageUrl,
+              label: 'URL gambar',
+              icon: Icons.image_outlined,
+              keyboardType: TextInputType.url,
+              textInputAction: TextInputAction.next,
+            ),
+            const SizedBox(height: 12),
+            AppTextField(
+              controller: _location,
+              label: 'Lokasi (Kosongkan untuk default)',
+              icon: Icons.location_on_outlined,
+              textInputAction: TextInputAction.done, // Field terakhir
+            ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: _save,
+              icon: const Icon(Icons.save_outlined),
+              label: const Text('Simpan'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(50),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
